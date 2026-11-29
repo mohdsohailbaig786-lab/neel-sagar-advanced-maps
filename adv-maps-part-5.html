@@ -1,0 +1,1143 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="hyv-type" content="website">
+<meta name="hyv-layout" content="full">
+<meta name="hyv-look" content="own">
+<meta name="color-scheme" content="dark light">
+<title>Advanced Maps Part 5</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: a dark gallery of 25 animated map tiles with a sticky filter bar, lightbox and light/dark chrome. */
+:root {
+  --bg: #0B1218; --panel: #101C25; --ink: #F2F6F8; --muted: #8DA0AC; --line: #1B2B36;
+  --red: #E5252A; --teal: #1FB3A6; --gold: #F2C94C; --chip: #132029; --white: #FFFFFF;
+  --font-display: "Oswald", "Arial Narrow", Impact, sans-serif;
+  --font-text: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+:root[data-theme="light"] {
+  --bg: #EEF2F4; --panel: #FFFFFF; --ink: #0B1218; --muted: #4F6471; --line: #D3DCE1; --chip: #E2E9ED;
+}
+* { box-sizing: border-box; }
+html { font-size: clamp(16px, calc(13px + .3vw), 19px); }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-text); -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.bar { position: sticky; top: 0; z-index: 20; background: var(--bg); border-bottom: 1px solid var(--line); }
+.bar-in { width: min(100% - 40px, max(1200px, 70vw)); margin-inline: auto; padding: 12px 0; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.back { text-decoration: none; font-size: .875rem; color: var(--muted); padding: 8px 0; min-height: 44px; display: inline-flex; align-items: center; }
+.back:hover { color: var(--ink); }
+.count { font-size: .875rem; color: var(--muted); font-variant-numeric: tabular-nums; margin-inline-start: auto; }
+.count b { color: var(--ink); font-weight: 600; }
+.tools { display: flex; gap: 8px; }
+.btn { min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; font-size: .875rem; white-space: nowrap; }
+.btn[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.chips { width: min(100% - 40px, max(1200px, 70vw)); margin-inline: auto; display: flex; gap: 8px; overflow-x: auto; padding: 0 0 12px; scrollbar-width: thin; }
+.chip { flex: 0 0 auto; min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: transparent; cursor: pointer; font-size: .875rem; color: var(--muted); }
+.chip[aria-pressed="true"] { color: #0B1218; background: var(--gold); border-color: var(--gold); font-weight: 600; }
+.hero { width: min(100% - 40px, max(1200px, 70vw)); margin-inline: auto; padding: 36px 0 22px; }
+.eyebrow { font-size: .8125rem; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); margin: 0 0 10px; font-weight: 600; }
+h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(2.4rem, 1.4rem + 4vw, 4.6rem); line-height: .98; margin: 0; text-transform: uppercase; letter-spacing: .01em; text-wrap: balance; }
+.lead { margin: 14px 0 0; max-width: 62ch; color: var(--muted); line-height: 1.55; font-size: .98rem; }
+.grid { width: min(100% - 40px, max(1200px, 70vw)); margin-inline: auto; padding: 8px 0 60px; display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+.tile { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; cursor: pointer; padding: 0; text-align: left; display: flex; flex-direction: column; color: var(--ink); }
+.tile[hidden] { display: none; }
+.frame { position: relative; aspect-ratio: 16 / 10; background: #0B1218; overflow: hidden; }
+.frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.num { position: absolute; left: 10px; top: 8px; font-family: var(--font-display); font-size: 1.05rem; letter-spacing: .04em; color: #F2F6F8; background: rgba(7, 12, 17, .72); padding: 2px 8px; border-radius: 3px; font-variant-numeric: tabular-nums; }
+.meta { padding: 12px 14px 14px; display: grid; gap: 4px; }
+.meta .nm { font-weight: 600; font-size: .95rem; line-height: 1.3; }
+.meta .ct { font-size: .8125rem; color: var(--muted); line-height: 1.4; }
+.tile:hover .nm { color: var(--gold); }
+.big { position: fixed; inset: 0; z-index: 50; background: rgba(3, 6, 9, .9); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.big[hidden] { display: none; }
+.bigbox { width: min(100%, 1100px); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; max-height: 100%; }
+.bighead { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.bighead .t { font-weight: 600; flex: 1; min-width: 0; line-height: 1.3; color: var(--ink); }
+.bighead .num { position: static; }
+.bigframe { position: relative; aspect-ratio: 16 / 10; background: #0B1218; }
+.bigframe canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.bigfoot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 16px; }
+.bigfoot .note { flex: 1; min-width: 200px; color: var(--muted); font-size: .9rem; line-height: 1.5; }
+.close { min-width: 44px; min-height: 44px; }
+.foot { width: min(100% - 40px, max(1200px, 70vw)); margin-inline: auto; padding: 0 0 40px; color: var(--muted); font-size: .8125rem; line-height: 1.6; }
+@media (prefers-reduced-motion: reduce) { .tile, .btn, .chip { transition: none; } }
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="bar-in">
+    <a class="back" href="index.html">&larr; Back to hub</a>
+    <span class="count" aria-live="polite"><b id="shown">25</b> of <span id="total">25</span> effects</span>
+    <div class="tools">
+      <button class="btn" id="pause" type="button" aria-pressed="false">Pause</button>
+      <button class="btn" id="theme" type="button" aria-pressed="false">Light</button>
+    </div>
+  </div>
+  <nav class="chips" id="chips" aria-label="Filter by category"></nav>
+</header>
+<main>
+  <section class="hero">
+    <p class="eyebrow">Advanced Maps · #101 to #125</p>
+    <h1>Advanced Maps Part 5</h1>
+    <p class="lead">Twenty-five advanced animated map effects for city grids, transit lines, power networks, night scenes and build scans. Every place and network name here is invented; nothing is drawn from a real map. Tap any tile to open it large.</p>
+  </section>
+  <section class="grid" id="grid" aria-label="Effects"></section>
+</main>
+<div class="big" id="big" role="dialog" aria-modal="true" aria-label="Effect preview" hidden>
+  <div class="bigbox">
+    <div class="bighead">
+      <span class="num" id="bignum">#</span>
+      <span class="t" id="bigtitle"></span>
+      <button class="btn close" id="bigclose" type="button" aria-label="Close">Close</button>
+    </div>
+    <div class="bigframe"><canvas id="bigcanvas"></canvas></div>
+    <div class="bigfoot">
+      <button class="btn" id="prev" type="button">&larr; Previous</button>
+      <p class="note" id="bignote"></p>
+      <button class="btn" id="next" type="button">Next &rarr;</button>
+    </div>
+  </div>
+</div>
+<footer class="foot"><p>Part 5 of the Advanced Maps collection. Every city, line and place name is invented for motion design.</p></footer>
+<script>
+(function () {
+var BASE = 101;
+var CN = ["Grids","Transit","Power and flow","Night cities","Build and scan"];
+/* ---------- maths ---------- */
+var TAU = Math.PI * 2;
+var RED = '#E5252A', TEAL = '#1FB3A6', GOLD = '#F2C94C', WHITE = '#FFFFFF', BG = '#0B1218';
+var INK = '#F2F6F8', SLATE = '#5C7D8E', DEEP = '#0E1C25';
+var FONT_D = '"Oswald", "Arial Narrow", Impact, sans-serif';
+var FONT_T = 'Inter, system-ui, Arial, sans-serif';
+var EFX = [];
+var RQ = 1;      // render quality: 1 for the tile, 2 for the large view
+var PCAP = 60;   // particle cap for every effect
+
+function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function fract(x) { return x - Math.floor(x); }
+function sstep(a, b, x) { var t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+function eio(t) { t = clamp(t, 0, 1); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+function eout(t) { t = clamp(t, 0, 1); return 1 - Math.pow(1 - t, 3); }
+function ein(t) { t = clamp(t, 0, 1); return t * t * t; }
+function hash(n) { var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+function hash2(x, y) { return hash(x * 57.13 + y * 211.7 + 3.3); }
+function vnoise(x, y) {
+  var xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  var u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  return lerp(lerp(hash2(xi, yi), hash2(xi + 1, yi), u), lerp(hash2(xi, yi + 1), hash2(xi + 1, yi + 1), u), v);
+}
+function fbm(x, y) {
+  var t = 0, a = 0.5;
+  for (var i = 0; i < 3; i++) { t += a * vnoise(x, y); x = x * 2.03 + 1.7; y = y * 2.03 + 9.2; a *= 0.5; }
+  return t;
+}
+function dist2(ax, ay, bx, by) { var dx = ax - bx, dy = ay - by; return Math.sqrt(dx * dx + dy * dy); }
+function seeds(n, s) { var a = []; for (var i = 0; i < n; i++) a.push(hash(i * 7.31 + s)); return a; }
+
+/* ---------- colour ---------- */
+var RGBC = {};
+function rgbOf(hex) {
+  if (!RGBC[hex]) { var n = parseInt(hex.slice(1), 16); RGBC[hex] = [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+  return RGBC[hex];
+}
+function hx(hex, al) { var k = rgbOf(hex); return 'rgba(' + k[0] + ',' + k[1] + ',' + k[2] + ',' + clamp(al, 0, 1) + ')'; }
+function mixc(a, b, t) {
+  var A = rgbOf(a), B = rgbOf(b);
+  return 'rgb(' + Math.round(lerp(A[0], B[0], t)) + ',' + Math.round(lerp(A[1], B[1], t)) + ',' + Math.round(lerp(A[2], B[2], t)) + ')';
+}
+function FONT(px, fam) { return '600 ' + Math.max(12, px) + 'px ' + (fam || FONT_T); }
+
+/* ---------- canvas drawing ---------- */
+function addOn(c) { c.globalCompositeOperation = 'lighter'; }
+function addOff(c) { c.globalCompositeOperation = 'source-over'; }
+// Glow sprites are cached per colour, so additive glows cost one drawImage each.
+var SPR = {};
+function spr(col) {
+  if (!SPR[col]) {
+    var cv = document.createElement('canvas'); cv.width = 64; cv.height = 64;
+    var g = cv.getContext('2d'), k = rgbOf(col), rgbs = k[0] + ',' + k[1] + ',' + k[2];
+    var gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(' + rgbs + ',1)'); gr.addColorStop(0.3, 'rgba(' + rgbs + ',0.45)'); gr.addColorStop(1, 'rgba(' + rgbs + ',0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    SPR[col] = cv;
+  }
+  return SPR[col];
+}
+function glow(c, x, y, r, col, al) {
+  if (r < 1 || al <= 0) return;
+  var pa = c.globalAlpha, po = c.globalCompositeOperation;
+  c.globalAlpha = pa * clamp(al, 0, 1);
+  c.globalCompositeOperation = 'lighter';
+  c.drawImage(spr(col), x - r, y - r, r * 2, r * 2);
+  c.globalAlpha = pa;
+  c.globalCompositeOperation = po;
+}
+function dot(c, x, y, r, col, al) {
+  c.beginPath(); c.arc(x, y, Math.max(0.2, r), 0, TAU);
+  c.fillStyle = hx(col, al == null ? 1 : al); c.fill();
+}
+function ring(c, x, y, r, col, al, lw) {
+  if (r < 0.5) return;
+  c.beginPath(); c.arc(x, y, r, 0, TAU);
+  c.strokeStyle = hx(col, al); c.lineWidth = lw || 1.5; c.stroke();
+}
+function seg(c, x0, y0, x1, y1, col, al, lw) {
+  c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1);
+  c.strokeStyle = hx(col, al); c.lineWidth = lw || 1; c.stroke();
+}
+function polyPath(c, pts, closed) {
+  c.beginPath();
+  for (var i = 0; i < pts.length; i++) { if (i) c.lineTo(pts[i][0], pts[i][1]); else c.moveTo(pts[i][0], pts[i][1]); }
+  if (closed) c.closePath();
+}
+function fpoly(c, pts, style) { polyPath(c, pts, true); c.fillStyle = style; c.fill(); }
+function spoly(c, pts, style, lw, closed) { polyPath(c, pts, closed); c.strokeStyle = style; c.lineWidth = lw || 1; c.stroke(); }
+// A short place name on a dark chip with a coloured tick.
+function tag(c, x, y, txt, col, al) {
+  c.save();
+  c.globalAlpha = al == null ? 1 : al;
+  c.font = FONT(12);
+  var tw = c.measureText(txt).width;
+  c.fillStyle = 'rgba(7,12,17,.8)'; c.fillRect(x - 4, y - 14, tw + 12, 18);
+  c.fillStyle = col; c.fillRect(x - 4, y - 14, 2, 18);
+  c.fillStyle = INK; c.textBaseline = 'middle';
+  c.fillText(txt, x + 3, y - 5);
+  c.restore();
+}
+// A big figure with a caption, for scenario labels.
+function plate(c, x, y, big, cap, col) {
+  c.save();
+  c.font = '500 24px ' + FONT_D;
+  var bw = c.measureText(big).width;
+  c.font = FONT(12);
+  var cw = c.measureText(cap).width;
+  var W = Math.max(bw, cw) + 22;
+  c.fillStyle = 'rgba(7,12,17,.82)'; c.fillRect(x, y, W, 50);
+  c.fillStyle = col; c.fillRect(x, y, 3, 50);
+  c.textBaseline = 'alphabetic';
+  c.font = '500 24px ' + FONT_D; c.fillStyle = INK; c.fillText(big, x + 12, y + 27);
+  c.font = FONT(12); c.fillStyle = '#8DA0AC'; c.fillText(cap, x + 12, y + 44);
+  c.restore();
+}
+function ship(c, x, y, ang, s, col) {
+  c.save(); c.translate(x, y); c.rotate(ang);
+  c.beginPath();
+  c.moveTo(s, 0); c.lineTo(s * 0.5, -s * 0.36); c.lineTo(-s * 0.8, -s * 0.36); c.lineTo(-s, 0); c.lineTo(-s * 0.8, s * 0.36); c.lineTo(s * 0.5, s * 0.36); c.closePath();
+  c.fillStyle = col; c.fill();
+  c.restore();
+}
+function plane(c, x, y, ang, s, col) {
+  c.save(); c.translate(x, y); c.rotate(ang);
+  c.beginPath();
+  c.moveTo(s, 0); c.lineTo(-s * 0.6, -s * 0.16); c.lineTo(-s * 0.8, -s * 0.5); c.lineTo(-s * 0.9, -s * 0.5);
+  c.lineTo(-s * 0.4, -s * 0.08); c.lineTo(-s * 0.95, -s * 0.06); c.lineTo(-s * 0.95, s * 0.06); c.lineTo(-s * 0.4, s * 0.08);
+  c.lineTo(-s * 0.9, s * 0.5); c.lineTo(-s * 0.8, s * 0.5); c.lineTo(-s * 0.6, s * 0.16); c.closePath();
+  c.fillStyle = col; c.fill();
+  c.restore();
+}
+
+/* ---------- layout ---------- */
+// Normalised (0..1) point to pixels, with a margin so nothing touches the edge.
+function mp(w, h, u, v) { var m = Math.min(w, h) * 0.07; return [m + u * (w - 2 * m), m + v * (h - 2 * m)]; }
+// Catmull-Rom smoothing of control points into dense points (open or closed).
+function crPts(pts, per, closed) {
+  var out = [], n = pts.length, segs = closed ? n : n - 1;
+  for (var i = 0; i < segs; i++) {
+    var p0 = pts[closed ? (i - 1 + n) % n : Math.max(0, i - 1)], p1 = pts[i], p2 = pts[(i + 1) % n];
+    var p3 = pts[closed ? (i + 2) % n : Math.min(n - 1, i + 2)];
+    for (var k = 0; k < per; k++) {
+      var t = k / per, t2 = t * t, t3 = t2 * t, j, o = [0, 0];
+      for (j = 0; j < 2; j++) {
+        o[j] = 0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3);
+      }
+      out.push(o);
+    }
+  }
+  if (!closed) out.push(pts[n - 1]);
+  return out;
+}
+// A polyline with cumulative lengths, so points can be read by fraction of its length.
+function mkPath(pts) {
+  var cum = [0], tot = 0;
+  for (var i = 1; i < pts.length; i++) { tot += dist2(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]); cum.push(tot); }
+  return { p: pts, c: cum, L: tot > 0 ? tot : 1 };
+}
+// Point and heading at fraction f (clamped) of the path.
+function pAt(P, f) {
+  var s = clamp(f, 0, 1) * P.L, c = P.c, i = 1;
+  while (i < c.length - 1 && c[i] < s) i++;
+  var seg = c[i] - c[i - 1] || 1, t = clamp((s - c[i - 1]) / seg, 0, 1);
+  var a = P.p[i - 1], b = P.p[i];
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, Math.atan2(b[1] - a[1], b[0] - a[0])];
+}
+function pTrace(c, P, f0, f1, n) {
+  c.beginPath();
+  for (var k = 0; k <= n; k++) {
+    var q = pAt(P, lerp(f0, f1, k / n));
+    if (k) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]);
+  }
+}
+// A glowing stroke over part of a path (wide soft pass, then the core line).
+function pStroke(c, P, f0, f1, col, al, lw) {
+  if (f1 <= f0) return;
+  var n = Math.max(3, Math.min(90, Math.round((f1 - f0) * P.L / 5)));
+  c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+  pTrace(c, P, f0, f1, n);
+  c.strokeStyle = hx(col, al * 0.22); c.lineWidth = lw * 4; c.stroke();
+  c.strokeStyle = hx(col, al); c.lineWidth = lw; c.stroke();
+  c.restore();
+}
+// Isometric projection: x and y in grid units, z in grid units too (height).
+function mkIso(ang, sc, ox, oy) {
+  var ca = Math.cos(ang), sa = Math.sin(ang);
+  return function (x, y, z) {
+    return [ox + (x * ca - y * sa) * sc, oy + (x * sa + y * ca) * sc * 0.5 - z * sc * 0.9];
+  };
+}
+// A box with a lit top and two shaded faces, drawn after the boxes behind it.
+function isoBox(c, P, x0, y0, x1, y1, z, col, rim) {
+  if (z < 0.05) return;
+  var c0 = P(x1, y0, 0), c1 = P(x1, y1, 0), c2 = P(x0, y1, 0);
+  var t0 = P(x0, y0, z), t1 = P(x1, y0, z), t2 = P(x1, y1, z), t3 = P(x0, y1, z);
+  fpoly(c, [c0, c1, t2, t1], mixc(col, '#000000', 0.55));
+  fpoly(c, [c2, c1, t2, t3], mixc(col, '#000000', 0.3));
+  fpoly(c, [t0, t1, t2, t3], col);
+  if (rim) spoly(c, [t0, t1, t2, t3], hx(rim, 0.9), 1, true);
+}
+
+/* ---------- per-pixel fields at reduced resolution ---------- */
+// fn(u, v, T, o) fills o = [r, g, b, a] (0 to 255, alpha 0 to 1) for each cell of a coarse grid.
+var PBUF = {};
+function pixelsAt(c, w, h, gw, gh, fn, T) {
+  var key = gw + 'x' + gh, b = PBUF[key];
+  if (!b) {
+    var cv = document.createElement('canvas'); cv.width = gw; cv.height = gh;
+    b = PBUF[key] = { cv: cv, x: cv.getContext('2d') };
+    b.img = b.x.createImageData(gw, gh);
+  }
+  var data = b.img.data, o = [0, 0, 0, 0], k = 0, x, y, v;
+  for (y = 0; y < gh; y++) {
+    v = (y + 0.5) / gh;
+    for (x = 0; x < gw; x++) {
+      o[0] = 0; o[1] = 0; o[2] = 0; o[3] = 0;
+      fn((x + 0.5) / gw, v, T, o);
+      data[k] = o[0]; data[k + 1] = o[1]; data[k + 2] = o[2]; data[k + 3] = clamp(o[3], 0, 1) * 255;
+      k += 4;
+    }
+  }
+  b.x.putImageData(b.img, 0, 0);
+  c.save(); c.imageSmoothingEnabled = true; c.drawImage(b.cv, 0, 0, w, h); c.restore();
+}
+// The coarse step is 3 CSS pixels in a tile and 2 in the large view.
+function pixels(c, w, h, T, fn) {
+  var step = RQ > 1 ? 2 : 3;
+  pixelsAt(c, w, h, Math.max(8, Math.round(w / step)), Math.max(8, Math.round(h / step)), fn, T);
+}
+
+/* ---------- bloom: downsample the frame, add it back softly ---------- */
+function bloom(c, d, amt) {
+  var cw = c.canvas.width, ch = c.canvas.height;
+  var sw = Math.max(4, Math.round(cw / 8)), sh = Math.max(4, Math.round(ch / 8));
+  if (!d.bs) d.bs = document.createElement('canvas');
+  if (d.bs.width !== sw || d.bs.height !== sh) { d.bs.width = sw; d.bs.height = sh; }
+  var b = d.bs.getContext('2d');
+  b.setTransform(1, 0, 0, 1, 0, 0);
+  b.clearRect(0, 0, sw, sh);
+  b.drawImage(c.canvas, 0, 0, sw, sh);
+  c.save();
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalCompositeOperation = 'lighter'; c.globalAlpha = amt;
+  c.imageSmoothingEnabled = true;
+  c.drawImage(d.bs, 0, 0, cw, ch);
+  c.restore();
+}
+
+/* ---------- camera: eased keyframes that loop, applied as one transform ---------- */
+// keys: [[panX, panY, zoom], ...] with pan as a fraction of the box. Eased between keys.
+function camKF(T, per, keys) {
+  var n = keys.length, f = fract(T / per) * n, i = Math.floor(f) % n, j = (i + 1) % n, t = eio(f - Math.floor(f));
+  var a = keys[i], b = keys[j];
+  return { x: lerp(a[0], b[0], t), y: lerp(a[1], b[1], t), s: lerp(a[2], b[2], t) };
+}
+function camOn(c, w, h, k) { c.save(); c.translate(w / 2, h / 2); c.scale(k.s, k.s); c.translate(-w / 2 + k.x * w, -h / 2 + k.y * h); }
+function camOff(c) { c.restore(); }
+
+/* ---------- registry ---------- */
+// cat: index into CN; draw(c, w, h, T, d); init(w, h) returns the per-view state d.
+function E(cat, name, note, draw, init) { EFX.push({ cat: cat, name: name, note: note, draw: draw, init: init || null }); }
+
+/* ---------- extra helpers ---------- */
+// Write an RGB colour and alpha into the per-pixel output slot o = [r, g, b, a].
+function setRGB(o, hex, a) { var k = rgbOf(hex); o[0] = k[0]; o[1] = k[1]; o[2] = k[2]; o[3] = a; }
+// Ellipse path that works on every target (ctx.ellipse is standard, but keep one wrapper).
+function ellipseP(c, x, y, rx, ry) { c.beginPath(); c.ellipse(x, y, Math.max(0.5, rx), Math.max(0.5, ry), 0, 0, TAU); }
+// Recursive branch for the growth effects: draws into the path, depth-limited.
+function branch(c, x, y, ang, len, depth, grow, seed) {
+  if (depth <= 0 || len < 1.5) return;
+  var x2 = x + Math.cos(ang) * len * grow, y2 = y + Math.sin(ang) * len * grow;
+  c.moveTo(x, y); c.lineTo(x2, y2);
+  var sp = 0.35 + hash(seed) * 0.25;
+  branch(c, x2, y2, ang - sp, len * 0.72, depth - 1, grow, seed * 1.7 + 1.1);
+  branch(c, x2, y2, ang + sp, len * 0.72, depth - 1, grow, seed * 1.3 + 2.9);
+}
+// Blend two hex colours by t into the per-pixel slot.
+function setMix(o, a, b, t, al) {
+  var A = rgbOf(a), B = rgbOf(b);
+  o[0] = lerp(A[0], B[0], t); o[1] = lerp(A[1], B[1], t); o[2] = lerp(A[2], B[2], t); o[3] = al;
+}
+
+/* ===== Part 5: urban and infrastructure, effects #101 to #125 ===== */
+/* categories: 0 Grids, 1 Transit, 2 Power and flow, 3 Night cities, 4 Build and scan */
+
+// 101 Grid Tilt Parallax
+E(0, 'Grid Tilt Parallax', 'Isometric blocks on three depth layers, eased camera tilt', function (c, w, h, T, d) {
+  var k = camKF(T, 14, [[0, 0, 1], [0.04, -0.02, 1.12], [-0.03, 0.03, 1.06]]);
+  camOn(c, w, h, k);
+  var sc = Math.min(w, h) / 22;
+  for (var L = 2; L >= 0; L--) {
+    var P = mkIso(0.62 + 0.12 * Math.sin(T * 0.3), sc * (1 - 0.18 * L), w * 0.5 + (L - 1) * w * 0.07 * Math.sin(T * 0.5 + L), h * 0.42 + L * 4);
+    c.globalAlpha = 0.5 + 0.25 * (2 - L);
+    for (var s = 0; s <= 14; s++) {
+      for (var i = 0; i <= 7; i++) {
+        var j = s - i; if (j < 0 || j > 7) continue;
+        var r = hash(i * 3 + j * 7 + L * 11);
+        if (r < 0.32) continue;
+        var z = (0.6 + r * 2.4) * (0.9 + 0.1 * Math.sin(T * 1.2 + i + j));
+        var col = (r > 0.85) ? GOLD : (r > 0.6 ? TEAL : SLATE);
+        isoBox(c, P, i + 0.1, j + 0.1, i + 0.9, j + 0.9, z, col, hx(col, 0.6));
+      }
+    }
+  }
+  c.globalAlpha = 1;
+  camOff(c);
+});
+
+// 102 Ring Road Orbit
+E(0, 'Ring Road Orbit', 'Concentric ring roads, vehicles on each at its own speed', function (c, w, h, T, d) {
+  var cx = w / 2, cy = h / 2, R = Math.min(w, h) * 0.44;
+  var k = camKF(T, 16, [[0, 0, 1], [0, 0, 1.08], [0, 0, 1]]);
+  camOn(c, w, h, k);
+  var r, v;
+  for (r = 0; r < 4; r++) {
+    var rad = R * (0.28 + 0.19 * r), dir = (r % 2) ? -1 : 1, a0 = T * (0.25 + r * 0.12) * dir;
+    ellipseP(c, cx, cy, rad, rad * 0.55);
+    c.strokeStyle = hx(r % 2 ? TEAL : SLATE, 0.4); c.lineWidth = 1.2; c.stroke();
+    var n = 4 + r * 2;
+    for (v = 0; v < n; v++) {
+      var a = a0 + v * TAU / n + hash(v + r * 9) * 0.4;
+      var px = cx + Math.cos(a) * rad, py = cy + Math.sin(a) * rad * 0.55;
+      glow(c, px, py, 9, r === 0 ? GOLD : WHITE, 0.7);
+      dot(c, px, py, 1.7, WHITE, 0.95);
+    }
+  }
+  glow(c, cx, cy, 30, TEAL, 0.6);
+  dot(c, cx, cy, 3, TEAL, 1);
+  camOff(c);
+});
+
+// 103 Subway Pulse
+E(1, 'Subway Pulse', 'Four lines, light pulses travel with a moving head and trail', function (c, w, h, T, d) {
+  var L, p, q;
+  for (L = 0; L < d.lines.length; L++) {
+    var P = d.lines[L];
+    c.save(); c.lineCap = 'round';
+    pTrace(c, P, 0, 1, 60); c.strokeStyle = hx(SLATE, 0.4); c.lineWidth = 2; c.stroke();
+    for (p = 0; p < 3; p++) {
+      var f = fract(T * 0.35 + p / 3 + L * 0.13);
+      var col = (L % 2) ? TEAL : GOLD;
+      pStroke(c, P, Math.max(0, f - 0.22), Math.min(1, f), col, 0.95, 2);
+      var hd = pAt(P, Math.min(1, f));
+      glow(c, hd[0], hd[1], 10, col, 0.8);
+    }
+    c.restore();
+  }
+  for (L = 0; L < d.lines.length; L++) {
+    for (q = 1; q < d.lines[L].p.length - 1; q++) {
+      var sp = d.lines[L].p[q];
+      dot(c, sp[0], sp[1], 2.4, INK, 0.9);
+    }
+  }
+}, function (w, h) {
+  var lines = [];
+  for (var L = 0; L < 4; L++) {
+    var ctrl = [];
+    for (var q = 0; q < 5; q++) {
+      var pt = mp(w, h, q / 4, 0.14 + 0.72 * hash(L * 5 + q + 0.5));
+      ctrl.push(pt);
+    }
+    lines.push(mkPath(crPts(ctrl, 8, false)));
+  }
+  return { lines: lines };
+});
+
+// 104 Power Surge Network
+E(2, 'Power Surge Network', 'Nearest-neighbour grid of nodes, pulses ride each link', function (c, w, h, T, d) {
+  var i, e;
+  for (e = 0; e < d.edges.length; e++) {
+    var ed = d.edges[e], A = d.nodes[ed[0]], B = d.nodes[ed[1]];
+    seg(c, A[0], A[1], B[0], B[1], SLATE, 0.45, 1);
+    var f = fract(T * (0.4 + hash(e) * 0.3) + hash(e * 3));
+    var px = lerp(A[0], B[0], f), py = lerp(A[1], B[1], f);
+    glow(c, px, py, 7, TEAL, 0.9);
+    dot(c, px, py, 1.6, WHITE, 1);
+  }
+  for (i = 0; i < d.nodes.length; i++) {
+    var b = 0.3 + 0.7 * Math.pow(Math.max(0, Math.sin(T * 1.7 + i * 2.3)), 6);
+    glow(c, d.nodes[i][0], d.nodes[i][1], 16, i % 4 === 0 ? GOLD : TEAL, b * 0.7);
+    dot(c, d.nodes[i][0], d.nodes[i][1], 2.6, INK, 0.6 + b * 0.4);
+  }
+}, function (w, h) {
+  var nodes = [], i, j, edges = [], seen = {};
+  for (i = 0; i < 14; i++) nodes.push(mp(w, h, 0.06 + 0.88 * hash(i * 1.9 + 3), 0.08 + 0.84 * hash(i * 2.7 + 8)));
+  for (i = 0; i < nodes.length; i++) {
+    var near = [];
+    for (j = 0; j < nodes.length; j++) if (j !== i) near.push([dist2(nodes[i][0], nodes[i][1], nodes[j][0], nodes[j][1]), j]);
+    near.sort(function (a, b) { return a[0] - b[0]; });
+    for (j = 0; j < 2; j++) {
+      var a = Math.min(i, near[j][1]), b = Math.max(i, near[j][1]), key = a * 100 + b;
+      if (!seen[key]) { seen[key] = 1; edges.push([a, b]); }
+    }
+  }
+  return { nodes: nodes, edges: edges };
+});
+
+// 105 Water Main Flow
+E(2, 'Water Main Flow', 'Shader-style warped noise, streams drawn per pixel at low resolution', function (c, w, h, T, d) {
+  pixels(c, w, h, T, function (u, v, t, o) {
+    var q = fbm(u * 3 + t * 0.1, v * 3 - t * 0.05);
+    var s = fbm(u * 4 + q * 2.2, v * 4 - t * 0.2 + q);
+    var st = Math.pow(Math.max(0, 1 - Math.abs(Math.sin(s * 9 + t * 0.6)) * 1.6), 3);
+    setRGB(o, st > 0.5 ? GOLD : TEAL, clamp(st * 0.9, 0, 0.9));
+  });
+});
+
+// 106 Skyline Light Bloom
+E(3, 'Skyline Light Bloom', 'Lit windows flicker in phases behind an additive bloom pass', function (c, w, h, T, d) {
+  var b, rows, cols, base = h * 0.8;
+  c.fillStyle = mixc(TEAL, BG, 0.82); c.fillRect(0, base, w, h - base);
+  for (b = 0; b < d.bl.length; b++) {
+    var B = d.bl[b];
+    c.fillStyle = mixc(SLATE, BG, 0.75);
+    c.fillRect(B[0], base - B[1], B[2], B[1] + 1);
+  }
+  c.beginPath();
+  for (b = 0; b < d.bl.length; b++) {
+    var Q = d.bl[b];
+    for (rows = 0; rows < Q[4]; rows++) {
+      for (cols = 0; cols < Q[5]; cols++) {
+        var on = hash(b * 13 + rows * 3 + cols + Math.floor(T * 0.8) * 0.37) > 0.45;
+        if (on) c.rect(Q[0] + 3 + cols * 5, base - Q[1] + 4 + rows * 6, 2.5, 3);
+      }
+    }
+  }
+  c.fillStyle = hx(GOLD, 0.8); c.fill();
+  bloom(c, d, 0.55);
+}, function (w, h) {
+  var bl = [], x = 4, b = 0;
+  while (x < w - 10 && b < 24) {
+    var bw = 14 + hash(b * 3.1) * 22, bh = 20 + hash(b * 5.7) * h * 0.4;
+    bl.push([x, bh, bw, 0, Math.floor(bh / 6), Math.floor(bw / 5)]);
+    x += bw + 2; b++;
+  }
+  return { bl: bl, bs: null };
+});
+
+// 107 Traffic Heat Field
+E(3, 'Traffic Heat Field', 'Heat moves along street lines, teal to red as congestion builds', function (c, w, h, T, d) {
+  pixels(c, w, h, T, function (u, v, t, o) {
+    var gx = u * 9, gy = v * 7;
+    var ax = Math.min(fract(gx), 1 - fract(gx)), ay = Math.min(fract(gy), 1 - fract(gy));
+    var on = Math.max(1 - ax / 0.06, 1 - ay / 0.07);
+    if (on <= 0) return;
+    var heat = 0.5 + 0.5 * Math.sin(t * 0.9 - (Math.floor(gx) + Math.floor(gy)) * 0.45) * fbm(u * 3, v * 3 + t * 0.1);
+    setMix(o, TEAL, RED, clamp(heat, 0, 1), clamp(on, 0, 1) * 0.85);
+  });
+});
+
+// 108 Rail Switch Choreography
+E(1, 'Rail Switch Choreography', 'Trains take a branch line with an eased switch in the middle', function (c, w, h, T, d) {
+  var y0 = h * 0.42, y1 = h * 0.74, xs = w * 0.4, xe = w * 0.6, i;
+  c.save(); c.lineCap = 'round';
+  seg(c, 0, y0, xs, y0, SLATE, 0.7, 2);
+  seg(c, xe, y1, w, y1, SLATE, 0.7, 2);
+  c.beginPath(); c.moveTo(xs, y0); c.bezierCurveTo(xs + w * 0.08, y0, xe - w * 0.08, y1, xe, y1);
+  c.strokeStyle = hx(SLATE, 0.7); c.lineWidth = 2; c.stroke();
+  c.restore();
+  for (i = 0; i < 2; i++) {
+    var f = fract(T * 0.22 + i * 0.5);
+    var x = lerp(-8, w + 8, f), y;
+    if (x < xs) y = y0;
+    else if (x > xe) y = y1;
+    else { var t = eio((x - xs) / (xe - xs)); y = lerp(y0, y1, t); }
+    var col = i ? TEAL : GOLD;
+    glow(c, x, y, 14, col, 0.9);
+    dot(c, x, y, 3.4, col, 1);
+    glow(c, x - 12, y, 6, col, 0.5);
+  }
+  dot(c, xs, y0, 2, INK, 1);
+  dot(c, xe, y1, 2, INK, 1);
+});
+
+// 109 Crane Scan Sweep
+E(4, 'Crane Scan Sweep', 'Radial sweep lights blocks and lets them fade behind the beam', function (c, w, h, T, d) {
+  var cols = 12, rows = 8, gx = w * 0.07, gy = h * 0.07, cw = (w - 2 * gx) / cols, ch = (h - 2 * gy) / rows;
+  var cx = w / 2, cy = h / 2, th = fract(T * 0.12) * TAU;
+  var i, j;
+  for (j = 0; j < rows; j++) {
+    for (i = 0; i < cols; i++) {
+      var px = gx + i * cw, py = gy + j * ch;
+      var a = Math.atan2(py + ch / 2 - cy, px + cw / 2 - cx);
+      if (a < 0) a += TAU;
+      var age = fract((th - a) / TAU) * TAU;
+      var b = Math.exp(-age * 1.6);
+      c.fillStyle = hx(TEAL, 0.07 + 0.2 * hash(i + j * 13));
+      c.fillRect(px + 1, py + 1, cw - 2, ch - 2);
+      if (b > 0.02) {
+        c.fillStyle = hx(age < 0.25 ? GOLD : TEAL, b * 0.8);
+        c.fillRect(px + 1, py + 1, cw - 2, ch - 2);
+      }
+    }
+  }
+  var ex = cx + Math.cos(th) * w * 0.5, ey = cy + Math.sin(th) * w * 0.5;
+  seg(c, cx, cy, ex, ey, GOLD, 0.8, 1.5);
+  glow(c, cx, cy, 24, GOLD, 0.6);
+});
+
+// 110 Tunnel Drill Depth
+E(4, 'Tunnel Drill Depth', 'Rounded frames rush toward the eye, with per-frame scale and fade', function (c, w, h, T, d) {
+  var N = 14, i, cx = w / 2, cy = h / 2, base = Math.min(w, h) * 0.9;
+  for (i = 0; i < N; i++) {
+    var z = fract(T * 0.3 + i / N);
+    var s = 1 / (z * 1.8 + 0.12), size = base * s * 0.5;
+    if (size > Math.max(w, h) * 1.3) continue;
+    var al = Math.min(1, z * 2.5) * (1 - z) * 1.3;
+    c.strokeStyle = hx(i % 3 === 0 ? RED : (i % 3 === 1 ? TEAL : GOLD), clamp(al, 0, 1));
+    c.lineWidth = 1 + 2 * (1 - z);
+    var rr = size * 0.18;
+    c.beginPath();
+    if (c.roundRect) c.roundRect(cx - size, cy - size * 0.66, size * 2, size * 1.32, rr);
+    else c.rect(cx - size, cy - size * 0.66, size * 2, size * 1.32);
+    c.stroke();
+  }
+  glow(c, cx, cy, 36, TEAL, 0.5);
+});
+
+// 111 Airport Approach Lights
+E(1, 'Airport Approach Lights', 'Light bars converge on a vanishing point and flash in sequence', function (c, w, h, T, d) {
+  var vx = w * 0.5, vy = h * 0.34, bx = w * 0.5, by = h * 0.98, L, i;
+  c.save();
+  seg(c, vx, vy, bx, by, SLATE, 0.25, 1);
+  for (i = 0; i < 2; i++) {
+    var side = i ? 1 : -1;
+    for (L = 0; L < 10; L++) {
+      var t = fract(T * 0.4 + L / 10);
+      var sc = 1 - t, lx = lerp(bx + side * w * 0.42, vx + side * w * 0.02, t), ly = lerp(by, vy, t);
+      var fl = 0.5 + 0.5 * Math.sin(T * 6 - L * 0.7 + i * 3);
+      glow(c, lx, ly, 4 + 14 * sc, i ? TEAL : GOLD, 0.5 + 0.5 * fl);
+      dot(c, lx, ly, 1 + 2.4 * sc, WHITE, 0.6 + 0.4 * fl);
+    }
+  }
+  c.restore();
+  glow(c, vx, vy, 26, WHITE, 0.4);
+});
+
+// 112 Bridge Cable Harp
+E(1, 'Bridge Cable Harp', 'Suspension cables, a vibration wave runs along them as a bright pass', function (c, w, h, T, d) {
+  var deck = h * 0.72, tx = [w * 0.3, w * 0.7], ty = h * 0.18, i, t2;
+  seg(c, 0, deck, w, deck, SLATE, 0.8, 3);
+  seg(c, 0, deck + 5, w, deck + 5, SLATE, 0.35, 1);
+  for (t2 = 0; t2 < 2; t2++) {
+    seg(c, tx[t2], ty, tx[t2], deck, INK, 0.5, 3);
+    dot(c, tx[t2], ty, 3, GOLD, 1);
+  }
+  for (i = 0; i < 26; i++) {
+    var side = i < 13 ? 0 : 1, k = i % 13;
+    var u = k / 12;
+    var xe = side ? lerp(tx[1], w, u) : lerp(0, tx[0], u);
+    var xt = side ? tx[1] : tx[0];
+    var wave = Math.sin(T * 3 - i * 0.5) * 6 * Math.exp(-Math.abs(xe / w - 0.5) * 2.2);
+    c.beginPath();
+    c.moveTo(xt, ty);
+    c.quadraticCurveTo((xt + xe) / 2, lerp(ty, deck, 0.92) + wave, xe, deck);
+    c.strokeStyle = hx(TEAL, 0.5); c.lineWidth = 1; c.stroke();
+    var pk = fract(T * 0.4 - i * 0.04);
+    var qx = (1 - pk) * (1 - pk) * xt + 2 * (1 - pk) * pk * ((xt + xe) / 2) + pk * pk * xe;
+    var qy = (1 - pk) * (1 - pk) * ty + 2 * (1 - pk) * pk * (lerp(ty, deck, 0.92) + wave) + pk * pk * deck;
+    glow(c, qx, qy, 8, GOLD, 0.7);
+  }
+});
+
+// 113 Substation Grid Load
+E(2, 'Substation Grid Load', 'Meter bars fill on eased phases, a spike turns red', function (c, w, h, T, d) {
+  var cols = 8, rows = 4, gx = w * 0.08, gy = h * 0.14, bw = (w - 2 * gx) / cols, bh = (h - gy * 2) / rows;
+  var i, j;
+  for (j = 0; j < rows; j++) {
+    for (i = 0; i < cols; i++) {
+      var ph = fract(T * 0.2 + i * 0.13 + j * 0.07);
+      var lv = eio(ph < 0.5 ? ph * 2 : (1 - ph) * 2);
+      var x = gx + i * bw + bw * 0.22, y = gy + j * bh, ww = bw * 0.56;
+      c.fillStyle = hx(SLATE, 0.2);
+      c.fillRect(x, y + bh * 0.1, ww, bh * 0.75);
+      var col = lv > 0.92 ? RED : (lv > 0.78 ? GOLD : TEAL);
+      c.fillStyle = hx(col, 0.9);
+      c.fillRect(x, y + bh * 0.1 + bh * 0.75 * (1 - lv), ww, bh * 0.75 * lv);
+      if (lv > 0.92) glow(c, x + ww / 2, y + bh * 0.1 + bh * 0.75 * (1 - lv), 10, RED, 0.7);
+    }
+  }
+  tag(c, w * 0.5, h * 0.05, 'Load, eight feeders', TEAL, 1);
+});
+
+// 114 Night Lamp Cascade
+E(3, 'Night Lamp Cascade', 'Lamps light outward from one source, streets join them as they fade', function (c, w, h, T, d) {
+  var cols = 8, rows = 6, gx = w * 0.08, gy = h * 0.1, cw = (w - 2 * gx) / (cols - 1), ch = (h - 2 * gy) / (rows - 1);
+  var ph = fract(T / 9), i, j, sx = gx + 3.5 * cw, sy = gy + 2.5 * ch;
+  var maxD = Math.max(w, h) * 0.75;
+  c.save(); c.lineWidth = 1.2;
+  for (j = 0; j < rows; j++) {
+    for (i = 0; i < cols; i++) {
+      var x = gx + i * cw, y = gy + j * ch;
+      var dd = dist2(x, y, sx, sy) / maxD;
+      var rv = sstep(dd * 0.55, dd * 0.55 + 0.15, ph * 1.2) * (1 - sstep(0.85, 1, ph));
+      if (i + 1 < cols) {
+        var x2 = x + cw, d2 = dist2(x2, y, sx, sy) / maxD;
+        var r2 = sstep(d2 * 0.55, d2 * 0.55 + 0.15, ph * 1.2) * (1 - sstep(0.85, 1, ph));
+        c.strokeStyle = hx(TEAL, 0.5 * Math.min(rv, r2)); c.beginPath(); c.moveTo(x, y); c.lineTo(x2, y); c.stroke();
+      }
+      if (j + 1 < rows) {
+        var y2 = y + ch, d3 = dist2(x, y2, sx, sy) / maxD;
+        var r3 = sstep(d3 * 0.55, d3 * 0.55 + 0.15, ph * 1.2) * (1 - sstep(0.85, 1, ph));
+        c.strokeStyle = hx(TEAL, 0.5 * Math.min(rv, r3)); c.beginPath(); c.moveTo(x, y); c.lineTo(x, y2); c.stroke();
+      }
+      if (rv > 0.01) {
+        glow(c, x, y, 6 + 16 * rv, GOLD, 0.9 * rv);
+        dot(c, x, y, 1.8, WHITE, rv);
+      }
+    }
+  }
+  c.restore();
+  glow(c, sx, sy, 28, WHITE, 0.6);
+});
+
+// 115 Smart Meter Pings
+E(3, 'Smart Meter Pings', 'Meters send expanding rings on staggered timers', function (c, w, h, T, d) {
+  var i, n = d.pts.length;
+  for (i = 0; i < n; i++) {
+    var P = d.pts[i], per = 3.2 + hash(i * 4.4) * 1.5;
+    var age = fract((T + hash(i * 2.2) * per) / per);
+    var rad = 4 + 34 * eout(age);
+    c.strokeStyle = hx(i % 3 === 0 ? GOLD : TEAL, (1 - age) * 0.8); c.lineWidth = 1.4;
+    c.beginPath(); c.arc(P[0], P[1], rad, 0, TAU); c.stroke();
+    dot(c, P[0], P[1], 2, INK, 0.95);
+  }
+}, function (w, h) {
+  var pts = [];
+  for (var i = 0; i < 40; i++) pts.push(mp(w, h, 0.05 + 0.9 * hash(i * 3.3 + 1), 0.07 + 0.86 * hash(i * 5.9 + 2)));
+  return { pts: pts };
+});
+
+// 116 Drone Corridor Lanes
+E(1, 'Drone Corridor Lanes', 'Lanes run to a vanishing point, drones shrink as they climb toward it', function (c, w, h, T, d) {
+  var vx = w * 0.5, vy = h * 0.3, i, L;
+  for (L = 0; L < 5; L++) {
+    var lx = lerp(-w * 0.2, w * 1.2, L / 4);
+    seg(c, vx, vy, lx, h, SLATE, 0.35, 1);
+  }
+  for (L = 0; L < 5; L++) {
+    for (i = 0; i < 2; i++) {
+      var t = fract(T * (0.18 + hash(L * 3) * 0.1) + i * 0.5 + L * 0.13);
+      var lx2 = lerp(-w * 0.2, w * 1.2, L / 4);
+      var x = lerp(lx2, vx, t), y = lerp(h * 1.02, vy, t), s = 3 + 9 * (1 - t);
+      var ang = Math.atan2(vy - h * 1.02, vx - lx2);
+      seg(c, x, y, x - Math.cos(ang) * s * 3, y - Math.sin(ang) * s * 3, L % 2 ? TEAL : GOLD, 0.6, 1.5);
+      ship(c, x, y, ang, s * 0.5, WHITE);
+    }
+  }
+  glow(c, vx, vy, 18, TEAL, 0.6);
+});
+
+// 117 Conveyor Port Cranes
+E(4, 'Conveyor Port Cranes', 'Containers ride three belts while a crane arm swings and hooks one', function (c, w, h, T, d) {
+  var b, i, cols = [RED, GOLD, TEAL];
+  for (b = 0; b < 3; b++) {
+    var y = h * (0.3 + b * 0.22);
+    seg(c, w * 0.05, y + 8, w * 0.8, y + 8, SLATE, 0.8, 2);
+    for (i = 0; i < 6; i++) {
+      var x = fract(T * 0.06 * (b % 2 ? -1 : 1) + i / 6 + b * 0.09) * w * 0.9 + w * 0.05;
+      c.fillStyle = hx(cols[(i + b) % 3], 0.85);
+      c.fillRect(x, y - 6, 18, 14);
+      c.strokeStyle = hx(INK, 0.35); c.strokeRect(x + 0.5, y - 5.5, 17, 13);
+    }
+  }
+  var pv = [w * 0.88, h * 0.08], ang = Math.sin(T * 0.7) * 0.5 + Math.PI / 2;
+  var hk = [pv[0] + Math.cos(ang) * h * 0.52, pv[1] + Math.sin(ang) * h * 0.52];
+  c.strokeStyle = hx(GOLD, 0.85); c.lineWidth = 2.5;
+  c.beginPath(); c.moveTo(pv[0], pv[1]); c.lineTo(hk[0], hk[1]); c.stroke();
+  c.fillStyle = hx(GOLD, 0.95); c.fillRect(hk[0] - 6, hk[1] - 4, 12, 9);
+  glow(c, hk[0], hk[1], 12, GOLD, 0.5);
+});
+
+// 118 Sewer Pipe Map Flow
+E(2, 'Sewer Pipe Map Flow', 'Domain-warped ridges drawn per pixel, gold pipes on a dark ground', function (c, w, h, T, d) {
+  pixels(c, w, h, T, function (u, v, t, o) {
+    var q = fbm(u * 4 + t * 0.05, v * 4);
+    var r = fbm(u * 6 + q * 3, v * 6 - q * 2 + t * 0.08);
+    var ridge = 1 - Math.min(1, Math.abs(r - 0.5) * 6);
+    if (ridge <= 0.05) return;
+    setRGB(o, ridge > 0.7 ? WHITE : GOLD, Math.pow(ridge, 2) * 0.8);
+  });
+});
+
+// 119 Tram Loop Perspective
+E(1, 'Tram Loop Perspective', 'A loop of track seen at a tilt, lights chase round it', function (c, w, h, T, d) {
+  var k = camKF(T, 12, [[0, 0, 1], [0.03, 0.04, 1.1], [-0.02, -0.03, 1.04]]);
+  camOn(c, w, h, k);
+  var cx = w / 2, cy = h / 2, rx = w * 0.38, ry = h * 0.26, i;
+  c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, TAU); c.strokeStyle = hx(SLATE, 0.8); c.lineWidth = 3; c.stroke();
+  c.beginPath(); c.ellipse(cx, cy, rx - 6, ry - 3, 0, 0, TAU); c.strokeStyle = hx(SLATE, 0.45); c.lineWidth = 1; c.stroke();
+  for (i = 0; i < 12; i++) {
+    var a = fract(i / 12 + T * 0.09) * TAU;
+    var x = cx + Math.cos(a) * rx, y = cy + Math.sin(a) * ry;
+    glow(c, x, y, 7, i % 3 ? TEAL : GOLD, 0.6);
+    dot(c, x, y, 1.5, WHITE, 0.9);
+  }
+  var tram = fract(T * 0.09) * TAU;
+  var tx = cx + Math.cos(tram) * rx, ty = cy + Math.sin(tram) * ry;
+  c.save(); c.translate(tx, ty); c.rotate(Math.atan2(Math.cos(tram) * ry, -Math.sin(tram) * rx) + Math.PI / 2);
+  c.fillStyle = hx(RED, 0.95); c.fillRect(-8, -4, 16, 8); c.restore();
+  camOff(c);
+});
+
+// 120 Traffic Signal Waves
+E(1, 'Traffic Signal Waves', 'Signals turn green in a cascade, a band of cars moves through the wave', function (c, w, h, T, d) {
+  var y = h * 0.5, i, n = 7;
+  seg(c, 0, y, w, y, SLATE, 0.6, 3);
+  for (i = 0; i < n; i++) {
+    var x = w * (0.1 + i * 0.13);
+    var g = fract(T * 0.25 - i * 0.08) < 0.5;
+    var col = g ? TEAL : RED;
+    glow(c, x, y - 14, 10, col, 0.8);
+    dot(c, x, y - 14, 4, col, 1);
+    seg(c, x, y - 8, x, y + 4, SLATE, 0.6, 2);
+  }
+  for (i = 0; i < 10; i++) {
+    var cx = fract(T * 0.12 + i / 10) * (w + 40) - 20;
+    c.strokeStyle = hx(GOLD, 0.85); c.lineWidth = 4; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(cx, y + 12); c.lineTo(cx + 10, y + 12); c.stroke();
+  }
+  c.lineCap = 'butt';
+});
+
+// 121 Elevator Shaft Stack
+E(4, 'Elevator Shaft Stack', 'A car eases between floors and lights each stop', function (c, w, h, T, d) {
+  var n = 8, sx = w * 0.4, sw = w * 0.2, top = h * 0.1, fh = (h * 0.8) / n, i;
+  c.fillStyle = hx(SLATE, 0.18); c.fillRect(sx, top, sw, h * 0.8);
+  seg(c, sx, top, sx, top + h * 0.8, SLATE, 0.6, 1);
+  var ph = fract(T / 8.8) * n, idx = Math.floor(ph) % n, nxt = (idx + 1) % n, t = eio(ph - Math.floor(ph) > 0.5 ? (ph - Math.floor(ph) - 0.5) * 2 : 0);
+  var car = lerp(idx, nxt, t);
+  for (i = 0; i < n; i++) {
+    var fy = top + h * 0.8 - (i + 1) * fh;
+    seg(c, sx - w * 0.1, fy, sx, fy, SLATE, 0.5, 1);
+    var lit = Math.abs(i - car) < 0.5;
+    if (lit) glow(c, sx - w * 0.06, fy, 8, GOLD, 0.8);
+    dot(c, sx - w * 0.06, fy, 2, lit ? GOLD : SLATE, 1);
+  }
+  var cy2 = top + h * 0.8 - (car + 1) * fh;
+  c.fillStyle = hx(TEAL, 0.85); c.fillRect(sx + sw * 0.15, cy2, sw * 0.7, fh * 0.8);
+  seg(c, sx + sw / 2, top - 8, sx + sw / 2, cy2, INK, 0.4, 1);
+});
+
+// 122 Wind Turbine Field
+E(2, 'Wind Turbine Field', 'Rows of turbines in perspective, blades turn at different speeds', function (c, w, h, T, d) {
+  var row, col, n = 0;
+  for (row = 0; row < 3; row++) {
+    for (col = 0; col < 5; col++) {
+      var depth = row / 2;
+      var bx = w * (0.1 + col * 0.2 + (row % 2) * 0.05), by = h * (0.62 + depth * 0.24);
+      var sc = 0.55 + 0.6 * depth, th = by - h * 0.26 * sc;
+      seg(c, bx, by, bx, th, INK, 0.5, 1.5 * sc);
+      var ang = T * (1.1 + hash(row * 5 + col) * 0.8) + row;
+      var hx0 = bx, hy0 = th, bl = h * 0.14 * sc;
+      for (var q = 0; q < 3; q++) {
+        var a = ang + q * TAU / 3;
+        seg(c, hx0, hy0, hx0 + Math.cos(a) * bl, hy0 + Math.sin(a) * bl, WHITE, 0.7, 1.2 * sc);
+      }
+      glow(c, hx0, hy0, 6 * sc, GOLD, 0.7);
+      n++;
+    }
+  }
+});
+
+// 123 Solar Array Shimmer
+E(2, 'Solar Array Shimmer', 'Panel grid with a sheen band that crosses it on a loop', function (c, w, h, T, d) {
+  var cols = 10, rows = 6, i, j, sheen = fract(T * 0.16) * 2.4 - 0.7;
+  for (j = 0; j < rows; j++) {
+    for (i = 0; i < cols; i++) {
+      var u = i / cols, v = j / rows;
+      var x = w * (0.1 + u * 0.8), y = h * (0.18 + v * 0.66), pw = w * 0.8 / cols - 3, ph = h * 0.66 / rows - 3;
+      var s = (u + v) - sheen;
+      var b = Math.exp(-s * s * 18);
+      c.fillStyle = mixc(TEAL, WHITE, b * 0.7);
+      c.globalAlpha = 0.22 + 0.7 * b;
+      c.beginPath();
+      c.moveTo(x + 8, y); c.lineTo(x + pw + 8, y); c.lineTo(x + pw, y + ph); c.lineTo(x, y + ph); c.closePath();
+      c.fill();
+    }
+  }
+  c.globalAlpha = 1;
+  var hx0 = w * (0.1 + sheen * 0.4), hy0 = h * 0.5;
+  glow(c, hx0, hy0, 40, GOLD, 0.25);
+});
+
+// 124 Cable Route Survey
+E(4, 'Cable Route Survey', 'Contour bands drawn per pixel, a survey beam brightens each band as it passes', function (c, w, h, T, d) {
+  var beam = fract(T * 0.15);
+  pixels(c, w, h, T, function (u, v, t, o) {
+    var hgt = fbm(u * 3.2, v * 3.2);
+    var band = fract(hgt * 9);
+    var line = 1 - Math.min(1, band / 0.08);
+    var near = Math.max(0, 1 - Math.abs(v - beam) * 9);
+    var al = clamp(line * 0.5 + near * line * 0.9, 0, 1);
+    if (al < 0.01) return;
+    setRGB(o, near > 0.3 ? GOLD : TEAL, al);
+  });
+  seg(c, 0, beam * h, w, beam * h, GOLD, 0.45, 1);
+});
+
+// 125 City Heartbeat Rings
+E(3, 'City Heartbeat Rings', 'Three rings pulse from the centre, city dots light as each ring passes', function (c, w, h, T, d) {
+  var cx = w / 2, cy = h / 2, R = Math.min(w, h) * 0.5, i, k;
+  for (k = 0; k < 3; k++) {
+    var age = fract(T / 3 + k / 3);
+    var r = R * eout(age);
+    ring(c, cx, cy, r, k === 1 ? GOLD : TEAL, (1 - age) * 0.8, 2);
+  }
+  for (i = 0; i < d.pts.length; i++) {
+    var P = d.pts[i], dd = dist2(P[0], P[1], cx, cy);
+    var rr = 0;
+    for (k = 0; k < 3; k++) {
+      var ag = fract(T / 3 + k / 3), rad = R * eout(ag);
+      rr = Math.max(rr, 1 - Math.min(1, Math.abs(rad - dd) / 14));
+    }
+    dot(c, P[0], P[1], 1.2 + 2 * rr, rr > 0.2 ? GOLD : SLATE, 0.5 + 0.5 * rr);
+  }
+  bloom(c, d, 0.35);
+  glow(c, cx, cy, 20, WHITE, 0.6);
+}, function (w, h) {
+  var pts = [];
+  for (var i = 0; i < 60; i++) pts.push(mp(w, h, hash(i * 1.7 + 5), hash(i * 2.9 + 9)));
+  return { pts: pts, bs: null };
+});
+
+/* ---------- page shell: tiles, filters, pause, theme, lightbox, clock ---------- */
+var reduceMode = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+var T = reduceMode ? 3.7 : 0;      // shared clock in seconds; frozen when paused or in reduced motion
+var lastTs = 0, paused = reduceMode;
+var views = [], chipBtns = [], filter = -1, bigIdx = -1, bigV = null, nErr = 0;
+var TOTAL = EFX.length;
+
+function $(id) { return document.getElementById(id); }
+
+// Size a canvas to its box at the device pixel ratio (capped), then ask the effect for its state.
+function fit(v, maxDpr) {
+  var r = v.cv.getBoundingClientRect();
+  var w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
+  if (!r.width || !r.height) return false;
+  if (w === v.w && h === v.h && v.d) return true;
+  var dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+  v.cv.width = Math.round(w * dpr); v.cv.height = Math.round(h * dpr);
+  v.dpr = dpr; v.w = w; v.h = h; v.lastT = -1;
+  v.d = v.fx.init ? v.fx.init(w, h) : {};
+  return true;
+}
+
+function render(v, t) {
+  var c = v.ctx;
+  RQ = v.big ? 2 : 1;
+  c.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
+  c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  c.fillStyle = BG; c.fillRect(0, 0, v.w, v.h);
+  c.save();
+  try { v.fx.draw(c, v.w, v.h, t, v.d); }
+  catch (e) { nErr++; }
+  c.restore();
+  c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  v.lastT = t;
+}
+
+function frame(ts) {
+  if (!lastTs) lastTs = ts;
+  var dt = Math.min(0.1, (ts - lastTs) / 1000);
+  lastTs = ts;
+  if (!paused && !reduceMode) T += dt;
+  var i;
+  for (i = 0; i < views.length; i++) {
+    var v = views[i];
+    if (!v.vis || v.el.hidden) continue;
+    if (v.lastT === T) continue;
+    if (ts - v.last < 33) continue;
+    if (!v.d && !fit(v, 1.5)) continue;
+    render(v, T);
+    v.last = ts;
+  }
+  if (bigV && bigV.lastT !== T && ts - bigV.last >= 33) {
+    render(bigV, T);
+    bigV.last = ts;
+  }
+  window.requestAnimationFrame(frame);
+}
+
+function shownList() {
+  var out = [], i;
+  for (i = 0; i < EFX.length; i++) if (filter < 0 || EFX[i].cat === filter) out.push(i);
+  return out;
+}
+
+function setCat(idx) {
+  filter = idx;
+  var i, n = 0;
+  for (i = 0; i < views.length; i++) {
+    var on = filter < 0 || EFX[i].cat === filter;
+    views[i].el.hidden = !on;
+    if (on) n++;
+  }
+  for (i = 0; i < chipBtns.length; i++) chipBtns[i].setAttribute('aria-pressed', chipBtns[i].getAttribute('data-c') == String(filter) ? 'true' : 'false');
+  $('shown').textContent = n;
+  for (i = 0; i < views.length; i++) if (!views[i].el.hidden) fit(views[i], 1.5);
+}
+
+function openBig(i) {
+  bigIdx = i;
+  var cv = $('bigcanvas');
+  bigV = { fx: EFX[i], cv: cv, ctx: cv.getContext('2d'), big: true, d: null, w: 0, h: 0, dpr: 1, lastT: -1, last: 0 };
+  $('big').hidden = false;
+  fit(bigV, 2);
+  render(bigV, T);
+  $('bignum').textContent = '#' + (BASE + i);
+  $('bigtitle').textContent = EFX[i].name;
+  $('bignote').textContent = CN[EFX[i].cat] + '. ' + EFX[i].note + '. Drawn at a higher resolution.';
+  $('bigclose').focus();
+}
+
+function closeBig() {
+  $('big').hidden = true;
+  bigV = null; bigIdx = -1;
+}
+
+function stepBig(dir) {
+  var list = shownList(), p = list.indexOf(bigIdx);
+  if (p < 0 || !list.length) return;
+  p = (p + dir + list.length) % list.length;
+  openBig(list[p]);
+}
+
+function buildPage() {
+  var nav = $('chips'), grid = $('grid'), i;
+  var all = document.createElement('button');
+  all.className = 'chip'; all.type = 'button'; all.textContent = 'All'; all.setAttribute('data-c', '-1');
+  all.setAttribute('aria-pressed', 'true');
+  all.onclick = function () { setCat(-1); };
+  nav.appendChild(all); chipBtns.push(all);
+  for (i = 0; i < CN.length; i++) {
+    (function (ci) {
+      var b = document.createElement('button');
+      b.className = 'chip'; b.type = 'button'; b.textContent = CN[ci]; b.setAttribute('data-c', String(ci));
+      b.setAttribute('aria-pressed', 'false');
+      b.onclick = function () { setCat(ci); };
+      nav.appendChild(b); chipBtns.push(b);
+    })(i);
+  }
+  for (i = 0; i < EFX.length; i++) {
+    (function (idx) {
+      var e = EFX[idx];
+      var btn = document.createElement('button');
+      btn.className = 'tile'; btn.type = 'button';
+      btn.innerHTML = '<div class="frame"><canvas></canvas><span class="num"></span></div><div class="meta"><span class="nm"></span><span class="ct"></span></div>';
+      btn.querySelector('.num').textContent = '#' + (BASE + idx);
+      btn.querySelector('.nm').textContent = e.name;
+      btn.querySelector('.ct').textContent = CN[e.cat] + '. ' + e.note;
+      btn.onclick = function () { openBig(idx); };
+      grid.appendChild(btn);
+      var cv = btn.querySelector('canvas');
+      views.push({ fx: e, el: btn, cv: cv, ctx: cv.getContext('2d'), big: false, d: null, w: 0, h: 0, dpr: 1, vis: true, lastT: -1, last: 0 });
+    })(i);
+  }
+  $('shown').textContent = EFX.length;
+  $('total').textContent = EFX.length;
+}
+
+function wire() {
+  var pb = $('pause');
+  pb.setAttribute('aria-pressed', paused ? 'true' : 'false');
+  pb.textContent = paused ? 'Play' : 'Pause';
+  pb.onclick = function () {
+    paused = !paused;
+    pb.setAttribute('aria-pressed', paused ? 'true' : 'false');
+    pb.textContent = paused ? 'Play' : 'Pause';
+  };
+  var tb = $('theme');
+  tb.onclick = function () {
+    var dark = document.documentElement.getAttribute('data-theme') !== 'light';
+    document.documentElement.setAttribute('data-theme', dark ? 'light' : 'dark');
+    tb.setAttribute('aria-pressed', dark ? 'true' : 'false');
+    tb.textContent = dark ? 'Dark' : 'Light';
+  };
+  $('bigclose').onclick = closeBig;
+  $('prev').onclick = function () { stepBig(-1); };
+  $('next').onclick = function () { stepBig(1); };
+  $('big').onclick = function (ev) { if (ev.target === $('big')) closeBig(); };
+  document.addEventListener('keydown', function (ev) {
+    if ($('big').hidden) return;
+    if (ev.key === 'Escape') closeBig();
+    else if (ev.key === 'ArrowRight') stepBig(1);
+    else if (ev.key === 'ArrowLeft') stepBig(-1);
+  });
+  var rt = null;
+  window.addEventListener('resize', function () {
+    clearTimeout(rt);
+    rt = setTimeout(function () {
+      var i;
+      for (i = 0; i < views.length; i++) { views[i].w = 0; views[i].d = null; }
+      for (i = 0; i < views.length; i++) if (!views[i].el.hidden) fit(views[i], 1.5);
+      if (bigV) { bigV.w = 0; bigV.d = null; fit(bigV, 2); }
+    }, 200);
+  });
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (list) {
+      list.forEach(function (en) {
+        var i = views.map(function (v) { return v.el; }).indexOf(en.target);
+        if (i < 0) return;
+        views[i].vis = en.isIntersecting;
+        if (en.isIntersecting && !views[i].d) fit(views[i], 1.5);
+      });
+    }, { rootMargin: '120px 0px' });
+    views.forEach(function (v) { io.observe(v.el); });
+  }
+}
+
+function start() {
+  buildPage();
+  wire();
+  if (reduceMode) {
+    paused = true;
+    $('pause').setAttribute('aria-pressed', 'true');
+    $('pause').textContent = 'Play';
+  }
+  var i;
+  for (i = 0; i < views.length; i++) fit(views[i], 1.5);
+  window.requestAnimationFrame(frame);
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+else start();
+
+})();
+</script>
+</body>
+</html>
